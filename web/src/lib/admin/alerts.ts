@@ -4,6 +4,7 @@ import type { JobsDb } from "@/lib/jobs-db";
 import { escapeHtml, sendMessage } from "@/lib/telegram/send";
 import { sqlTime } from "@/lib/time";
 import { parseDbTime, scannerMissed } from "./job-sources";
+import { DELIVERABLE_SQL } from "./deliverable";
 
 /**
  * Сповіщення власнику (адміну) про те, що зламалось або чекає на нього.
@@ -356,7 +357,7 @@ async function digestAlerts(db: D1Database, now: Date): Promise<OwnerAlert[]> {
                 WHERE created_at >= ?1 AND status = 'failed' GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1) AS reason,
               (SELECT MAX(created_at) FROM digest_runs) AS newest,
               (SELECT COUNT(*) FROM users u WHERE u.roles <> '[]' AND COALESCE(u.digest_paused, 0) = 0 AND u.is_demo = 0
-                  AND EXISTS (SELECT 1 FROM scores s WHERE s.user_id = u.id)) AS eligible
+                  AND EXISTS (SELECT 1 FROM scores s WHERE s.user_id = u.id) AND ${DELIVERABLE_SQL}) AS eligible
          FROM digest_runs WHERE created_at >= ?1`,
     )
     .bind(sqlTime(new Date(now.getTime() - DAY)))
@@ -381,8 +382,8 @@ async function digestAlerts(db: D1Database, now: Date): Promise<OwnerAlert[]> {
       key: "digest:idle",
       kind: "digest",
       title: `No digest run for ${newest === null ? "ever" : `${Math.round((now.getTime() - newest) / HOUR)} h`}`,
-      why: `${plural(num(row?.eligible), "person is", "people are")} waiting for daily jobs and gets nothing.`,
-      next: "The digest timer on the VPS is stopped: systemctl status nextcryptojob-digest.timer, then journalctl -u nextcryptojob-digest.",
+      why: `${plural(num(row?.eligible), "person is", "people are")} waiting for daily jobs, and nothing was sent.`,
+      next: "Check the digest timer on the VPS: systemctl status nextcryptojob-digest.timer, then journalctl -u nextcryptojob-digest.",
       href: "/admin#digests",
     });
   }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notifierFromEnv } from "@/lib/crm/notify";
 import { readOnlyJobsDb } from "@/lib/jobs-db";
-import { addCompany, addUser, all, crmDb, run } from "@/test/crm-fixtures";
+import { addCompany, addScore, addUser, all, crmDb, run } from "@/test/crm-fixtures";
 import { BOT_TOKEN, introEnv, stubNetwork, type Network } from "@/test/intro-fixtures";
 import { addScanRun, jobsTestDb } from "@/test/jobs-db";
 import type { TestDb } from "@/test/sqlite-d1";
@@ -211,6 +211,18 @@ describe("collectAlerts", () => {
       ('ashby:slow', 'failing', 2, 'timeout', '2026-09-14T04:31:00Z', '2026-09-14T04:31:00Z')`);
     const { alerts } = await collectAlerts(db.d1, { jobs: readOnlyJobsDb(t.d1), cronJobs: [], now: NOW });
     expect(alerts.map((a) => a.key)).toEqual(["scan:scan_1", "discover:disc_1"]);
+  });
+
+  it("no digest alarm for people the engine cannot reach (bot blocked, no email); alarm when one of them can be reached (01.12)", async () => {
+    // 01.12: «No digest run for 175 h», хоча таймер ішов щогодини: обидві людини заблокували бота й не мали пошти.
+    const blocked = addUser(db.raw, { email: null, telegram: "blocked" });
+    run(db.raw, "UPDATE users SET telegram_id = '111', telegram_unreachable_at = '2026-09-01 00:00:00' WHERE id = ?", blocked);
+    addScore(db.raw, blocked, "engineer", 70);
+    const idle = async () => (await collectAlerts(db.d1, { jobs: null, cronJobs: [], now: NOW })).alerts.map((a) => a.key);
+    expect(await idle()).not.toContain("digest:idle");
+
+    run(db.raw, "UPDATE users SET email = 'x@example.com' WHERE id = ?", blocked);
+    expect(await idle()).toContain("digest:idle");
   });
 
   it("says when the scanner missed its daily run", async () => {

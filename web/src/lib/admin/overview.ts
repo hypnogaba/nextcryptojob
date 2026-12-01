@@ -2,6 +2,7 @@ import { SCORING_BASIS_SQL } from "@/lib/consent";
 import { parseDbTime, SCAN_TIME_UTC, type JobSourcesReport } from "@/lib/admin/job-sources";
 import { CRONS, SCHEDULE } from "@/lib/cron";
 import { sqlTime, startOfUtcDay } from "@/lib/time";
+import { DELIVERABLE_SQL } from "./deliverable";
 
 /**
  * Головна адмінки (/admin): усе, що треба бачити щодня, одним пакетом D1.
@@ -258,6 +259,7 @@ export const DIGEST_MISC_SQL = `SELECT
      SELECT u.digest_hour, COALESCE(u.timezone, '') AS tz, COUNT(*) AS n FROM users u
       WHERE u.roles <> '[]' AND COALESCE(u.digest_paused, 0) = 0 AND u.is_demo = 0
         AND EXISTS (SELECT 1 FROM scores s WHERE s.user_id = u.id)
+        AND ${DELIVERABLE_SQL}
       GROUP BY 1, 2)) AS due_groups`;
 
 /**
