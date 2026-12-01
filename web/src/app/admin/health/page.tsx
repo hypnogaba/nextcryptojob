@@ -209,7 +209,7 @@ function Digests({ o }: { o: Overview }) {
   return (
     <Panel id="digests" title="Daily digests">
       <Stats className="sm:grid-cols-4">
-        <Stat label="Can get a digest" value={NUM.format(d.eligible)} note="Roles, a score, not paused" />
+        <Stat label="Can get a digest" value={NUM.format(d.eligible)} note="Roles, a score, not paused, reachable" />
         <Stat label="Due next run" value={NUM.format(d.dueNext)} note={`${CLOCK.format(d.nextRunAt)} UTC`} />
         <Stat label="Newest run" value={<Ago at={d.newestRunAt} now={o.now} />} />
         <Stat label="Stuck pending" value={NUM.format(d.stuckPending)} alert={d.stuckPending > 0} />

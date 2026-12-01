@@ -106,6 +106,19 @@ describe("loadOverview", () => {
     expect(d.dueNext).toBe(1);
   });
 
+  it("leaves out of eligible and due-next a person the engine cannot reach, and counts them again once they have an email (01.12)", async () => {
+    const t = crmDb();
+    seedOverview(t.raw);
+    t.raw.prepare("UPDATE users SET email = NULL, telegram_id = '111', telegram_unreachable_at = '2026-09-01 00:00:00' WHERE id = 'u1'").run();
+    const blocked = (await loadOverview(t.d1, OVERVIEW_NOW)).digests;
+    expect(blocked.eligible).toBe(1);
+    expect(blocked.dueNext).toBe(0);
+    t.raw.prepare("UPDATE users SET email = 'u1@example.com' WHERE id = 'u1'").run();
+    const back = (await loadOverview(t.d1, OVERVIEW_NOW)).digests;
+    expect(back.eligible).toBe(2);
+    expect(back.dueNext).toBe(1);
+  });
+
   it("counts companies by access, the CRM activity of the last 7 days, company jobs and payments", async () => {
     const { o } = await seeded();
     expect(o.companies).toEqual({

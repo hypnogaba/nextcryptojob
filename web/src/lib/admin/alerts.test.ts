@@ -221,6 +221,10 @@ describe("collectAlerts", () => {
     const idle = async () => (await collectAlerts(db.d1, { jobs: null, cronJobs: [], now: NOW })).alerts.map((a) => a.key);
     expect(await idle()).not.toContain("digest:idle");
 
+    // Ні пошти, ні Telegram: двигун теж пропускає («no delivery channel»).
+    run(db.raw, "UPDATE users SET telegram_id = NULL, telegram_unreachable_at = NULL WHERE id = ?", blocked);
+    expect(await idle()).not.toContain("digest:idle");
+
     run(db.raw, "UPDATE users SET email = 'x@example.com' WHERE id = ?", blocked);
     expect(await idle()).toContain("digest:idle");
   });
